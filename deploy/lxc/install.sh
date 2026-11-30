@@ -16,6 +16,20 @@ if [[ $EUID -ne 0 ]]; then
   exit 1
 fi
 
+# The source copy must live outside APP_DIR, because APP_DIR/src is replaced below.
+SRC_REAL="$(realpath "$SRC_DIR")"
+APP_REAL="$(realpath -m "$APP_DIR")"
+if [[ "$SRC_REAL" == "$APP_REAL" || "$SRC_REAL" == "$APP_REAL"/* ]]; then
+  echo "Der Quellordner ($SRC_REAL) liegt in $APP_DIR." >&2
+  echo "Bitte das Repository z. B. nach /root/fahrtenbuch-src kopieren und von dort starten:" >&2
+  echo "  bash /root/fahrtenbuch-src/deploy/lxc/install.sh" >&2
+  exit 1
+fi
+if [[ ! -f "$SRC_DIR/src/fahrtenbuch/main.py" || ! -f "$SRC_DIR/uv.lock" ]]; then
+  echo "Quellordner unvollständig: $SRC_DIR (src/fahrtenbuch oder uv.lock fehlt)." >&2
+  exit 1
+fi
+
 echo "==> Pakete"
 apt-get update -q
 apt-get install -y -q --no-install-recommends ca-certificates curl

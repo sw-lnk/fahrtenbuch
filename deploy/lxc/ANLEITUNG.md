@@ -40,7 +40,12 @@ Code in den Container bringen. Ohne Git-Remote geht das vom Notebook aus:
 cd ~/cowork/projekte/fahrtenbuch
 git archive --format=tar HEAD | ssh root@<lxc-ip> 'mkdir -p /root/fahrtenbuch-src && tar -x -C /root/fahrtenbuch-src'
 ```
-Achtung: `git archive` nimmt nur **committete** Dateien. Vorher committen.
+Achtung: `git archive` nimmt nur **committete** Dateien. Vorher committen oder den Arbeitsstand ohne Echtdaten kopieren:
+```bash
+tar -C ~/cowork/projekte/fahrtenbuch --exclude=./data --exclude=./.venv --exclude=./.git --exclude=./deploy/.env -cf - . \
+  | ssh root@<lxc-ip> 'mkdir -p /root/fahrtenbuch-src && tar -xf - -C /root/fahrtenbuch-src'
+```
+Den Quellordner **nicht** nach `/opt/fahrtenbuch` kopieren. Das ist der Programmordner, den das Skript selbst befüllt. Es bricht in diesem Fall ab.
 
 Im Container als root:
 ```bash
