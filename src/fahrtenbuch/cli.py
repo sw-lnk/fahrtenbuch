@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import sqlite3
 import sys
+from pathlib import Path
 
 from . import auth, db, repo
 from .settings import Settings
@@ -21,6 +23,28 @@ def _ask_password() -> str:
             print("Passwörter stimmen nicht überein.")
             continue
         return pw
+
+
+def _backup(settings: Settings, target: Path) -> int:
+    if not settings.db_path.exists():
+        print(f"Datenbank nicht gefunden: {settings.db_path}", file=sys.stderr)
+        return 1
+    if target.exists():
+        print(f"Zieldatei existiert bereits: {target}", file=sys.stderr)
+        return 1
+    src = db.connect(settings.db_path)
+    dst = sqlite3.connect(target)
+    try:
+        src.backup(dst)  # online backup, consistent while the app is running
+        result = dst.execute("PRAGMA integrity_check").fetchone()[0]
+    finally:
+        dst.close()
+        src.close()
+    if result != "ok":
+        print(f"Integritätsprüfung fehlgeschlagen: {result}", file=sys.stderr)
+        return 1
+    print(f"Sicherung geschrieben: {target}")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -43,9 +67,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--unit", help="Einheit des Fahrzeugs")
     p = sub.add_parser("add-unit", help="Einheit anlegen")
     p.add_argument("name", help='z. B. "Löschzug Hamminkeln"')
+    p = sub.add_parser("backup", help="Konsistente Kopie der Datenbank schreiben")
+    p.add_argument("target", type=Path, help="Zieldatei, darf noch nicht existieren")
     args = parser.parse_args(argv)
 
     settings = Settings.from_env()
+    if args.cmd == "backup":
+        return _backup(settings, args.target)
     db.init_db(settings.db_path)
     conn = db.connect(settings.db_path)
     now = now_local(settings)

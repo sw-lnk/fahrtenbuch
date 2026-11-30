@@ -7,7 +7,9 @@ COPY src ./src
 RUN uv sync --frozen --no-dev && useradd --system --uid 1000 app \
     && mkdir -p /data && chown app /data
 
-ENV PATH="/app/.venv/bin:$PATH" FB_DATA_DIR=/data
+# The container port is not published; only the proxy in the compose network reaches it,
+# so trusting forwarded headers from any address is acceptable here.
+ENV PATH="/app/.venv/bin:$PATH" FB_DATA_DIR=/data FB_HOST=0.0.0.0 FB_FORWARDED_ALLOW_IPS="*"
 USER app
 EXPOSE 8000
-CMD ["uvicorn", "--factory", "fahrtenbuch.main:create_app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
+CMD ["fahrtenbuch-serve"]

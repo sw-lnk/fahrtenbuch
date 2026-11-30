@@ -201,11 +201,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.middleware("http")
     async def _security_headers(request: Request, call_next):
+        # Reject oversized bodies early; all forms are small (no uploads).
+        length = request.headers.get("content-length", "")
+        if length.isdigit() and int(length) > settings.max_body_bytes:
+            return Response("Anfrage zu groß.", status_code=413, media_type="text/plain")
         response = await call_next(request)
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "same-origin")
+        if settings.cookie_secure:
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
         return response
+
+    @app.get("/healthz", include_in_schema=False)
+    def healthz(conn: Conn) -> Response:
+        conn.execute("SELECT 1").fetchone()
+        return Response("ok", media_type="text/plain")
 
     # --- login ---------------------------------------------------------------
 

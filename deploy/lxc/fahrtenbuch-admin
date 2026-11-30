@@ -1,0 +1,10 @@
+#!/bin/sh
+# Run the admin CLI as the service user with the service configuration.
+# Usage (as root): fahrtenbuch-admin create-user admin "Vorname Nachname" --admin
+set -eu
+set -a
+. /etc/fahrtenbuch/fahrtenbuch.env
+set +a
+FB_DATA_DIR=/var/lib/fahrtenbuch
+export FB_DATA_DIR
+exec runuser -u fahrtenbuch -- /opt/fahrtenbuch/.venv/bin/fahrtenbuch-admin "$@"

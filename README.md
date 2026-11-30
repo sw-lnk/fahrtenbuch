@@ -44,8 +44,17 @@ Danach http://127.0.0.1:8000 öffnen.
 | `FB_TIMEZONE` | `Europe/Berlin` | Zeitzone |
 | `FB_SESSION_DAYS` | `30` | Dauer der Anmeldung |
 | `FB_BASE_URL` | – | Öffentliche Adresse für die QR-Codes, z. B. `https://fahrtenbuch.example.de` |
+| `FB_HOST` / `FB_PORT` | `127.0.0.1` / `8000` | Adresse und Port für `fahrtenbuch-serve` |
+| `FB_FORWARDED_ALLOW_IPS` | `127.0.0.1` | Adressen des Reverse Proxys, deren `X-Forwarded-*`-Header gelten (Komma-Liste, Netze erlaubt). Nur den Proxy eintragen. |
+| `FB_MAX_BODY_BYTES` | `1000000` | Größte erlaubte Anfrage |
 
 ## Betrieb im Internet
+Der Produktionsstart ist `fahrtenbuch-serve` (uvicorn mit Auswertung der Proxy-Header). Die App sendet selbst HSTS, begrenzt Anfragen auf 1 MB und bietet `/healthz` für den Proxy. Zwei Betriebsarten:
+
+- **Proxmox-LXC hinter einem Reverse Proxy** (z. B. NetBird Reverse Proxy), ohne Docker, als systemd-Dienst: [`deploy/lxc/ANLEITUNG.md`](deploy/lxc/ANLEITUNG.md)
+- **Docker mit Caddy** auf einem eigenen Server: [`deploy/ANLEITUNG.md`](deploy/ANLEITUNG.md)
+
+### Docker mit Caddy
 In `deploy/` liegen ein Dockerfile und eine `docker-compose.yml` mit Caddy, der das HTTPS-Zertifikat automatisch von Let's Encrypt holt. Voraussetzungen sind ein Server mit Docker und ein DNS-Eintrag auf den Server.
 ```bash
 cd deploy
@@ -53,7 +62,7 @@ cp .env.example .env    # set DOMAIN
 docker compose up -d --build
 docker compose exec app fahrtenbuch-admin create-user admin "Vorname Nachname" --admin
 ```
-**Datensicherung**: Das Volume `fahrtenbuch-data` enthält die Datenbank und sollte regelmäßig gesichert werden. Für die Datenbank im laufenden Betrieb eignet sich `sqlite3 fahrtenbuch.sqlite3 ".backup backup.sqlite3"`.
+**Datensicherung**: Das Volume `fahrtenbuch-data` enthält die Datenbank und sollte regelmäßig gesichert werden. Eine geprüfte Kopie im laufenden Betrieb schreibt `fahrtenbuch-admin backup <zieldatei>`.
 
 ## Entwicklung
 ```bash
