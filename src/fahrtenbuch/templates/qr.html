@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}QR-Code {{ vehicle.call_sign }}{% endblock %}
+{% block content %}
+<section class="card qr">
+  <h1>{{ vehicle.call_sign }}</h1>
+  <p>Fahrtenbuch – QR-Code scannen, um eine Fahrt zu starten oder zu beenden</p>
+  <div class="qr-code">{{ svg|safe }}</div>
+  <p class="muted">{{ url }}</p>
+  <button onclick="window.print()" class="noprint">Drucken</button>
+</section>
+{% endblock %}

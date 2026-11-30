@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Mein Konto{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Passwort ändern</h1>
+  <form method="post" action="/account/password">
+    <label>Aktuelles Passwort <input type="password" name="current" autocomplete="current-password" required></label>
+    <label>Neues Passwort <input type="password" name="new" autocomplete="new-password" minlength="10" required></label>
+    <label>Neues Passwort wiederholen <input type="password" name="repeat" autocomplete="new-password" minlength="10" required></label>
+    <button class="primary">Ändern</button>
+  </form>
+  <p class="hint">Nach der Änderung werden alle anderen Geräte abgemeldet.</p>
+</section>
+{% endblock %}

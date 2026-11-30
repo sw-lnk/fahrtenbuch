@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}{% if user.is_admin %}Einheiten{% else %}Meine Einheit{% endif %}{% endblock %}
+{% block content %}
+<h1>{% if user.is_admin %}Einheiten{% else %}Meine Einheit{% endif %}</h1>
+{% if not units %}<p class="muted">Noch keine Einheiten angelegt.</p>{% endif %}
+{% for entry in units %}{% set unit = entry.unit %}
+<section class="card">
+  <h2>{{ unit.name }}</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Name</th><th>Benutzername</th><th>Rolle</th><th></th></tr></thead>
+    <tbody>
+    {% for m in entry.members %}
+      <tr>
+        <td>{{ m.full_name }}</td><td>{{ m.username }}</td>
+        <td>{% if m.is_leader %}Einheitsführer{% else %}Mitglied{% endif %}</td>
+        <td class="actions">
+          {% if (not m.is_leader or user.is_admin) and m.id != user.id %}
+          <form method="post" action="/unit/{{ unit.id }}/members/{{ m.id }}/remove" class="inline">
+            <button class="link">aus Einheit entfernen</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="4" class="muted">Noch keine Mitglieder.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+
+  <h3>Bestehenden Benutzer freischalten</h3>
+  <form method="post" action="/unit/{{ unit.id }}/members" class="row">
+    <label>Benutzername <input name="username" autocapitalize="none" required></label>
+    <button class="primary">Freischalten</button>
+  </form>
+  <p class="hint">Für Benutzer, die schon ein Konto haben, z. B. aus einer anderen Einheit. Den Benutzernamen erfährst du von der Person selbst.</p>
+
+  <h3>Neuen Benutzer anlegen</h3>
+  {% set v = values if values.unit_id == unit.id else {} %}
+  <form method="post" action="/unit/{{ unit.id }}/users" class="row">
+    <label>Voller Name <input name="full_name" value="{{ v.full_name or '' }}" maxlength="100" required></label>
+    <label>Benutzername <input name="username" value="{{ v.username or '' }}" autocapitalize="none" required></label>
+    <label>Startpasswort <input type="password" name="password" minlength="{{ min_pw }}" autocomplete="new-password" required></label>
+    <button class="primary">Anlegen</button>
+  </form>
+  <p class="hint">Das Startpasswort persönlich weitergeben. Ändern kann man es nach der Anmeldung unter dem eigenen Namen oben rechts.</p>
+</section>
+{% endfor %}
+{% endblock %}

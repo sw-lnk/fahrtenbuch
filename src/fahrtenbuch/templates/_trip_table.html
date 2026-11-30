@@ -1,0 +1,27 @@
+{% set rows = trips if trips is defined else recent %}
+{% if rows %}
+<div class="table-wrap">
+<table>
+  <thead><tr>
+    <th>Fahrzeug</th><th>Beginn</th><th>Ende</th><th>Ziel / Grund</th>
+    <th class="num">km Start</th><th class="num">km Ende</th><th class="num">km</th><th>Fahrer</th>
+  </tr></thead>
+  <tbody>
+  {% for t in rows %}
+    <tr>
+      <td><a href="/trips/{{ t.id }}">{{ t.call_sign }}</a></td>
+      <td>{{ t.start_time|dt }}</td>
+      <td>{% if t.end_time %}{{ t.end_time|dt }}{% else %}<span class="badge busy">läuft</span>{% endif %}</td>
+      <td>{{ t.destination }}<br><span class="muted">{{ t.reason }}</span></td>
+      <td class="num">{{ t.start_km|km }}</td>
+      <td class="num">{{ t.end_km|km }}</td>
+      <td class="num">{{ t.distance|km }}</td>
+      <td>{{ t.driver_name }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="muted">Keine Fahrten gefunden.</p>
+{% endif %}
