@@ -1,0 +1,79 @@
+# Fahrtenbuch Feuerwehr as a systemd service (Debian 13 LXC).
+#
+#   git clone <repo-url> /opt/fahrtenbuch
+#   cd /opt/fahrtenbuch && install -m 600 deploy/env.example .env && nano .env
+#   systemctl enable --now /opt/fahrtenbuch/deploy/fahrtenbuch.service
+#
+# Settings belong in /opt/fahrtenbuch/.env, not here. Details: deploy/ANLEITUNG.md
+
+[Unit]
+Description=Fahrtenbuch Feuerwehr (uvicorn)
+Documentation=file:///opt/fahrtenbuch/deploy/ANLEITUNG.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+# systemd creates the unprivileged user "fahrtenbuch" on the fly.
+DynamicUser=yes
+User=fahrtenbuch
+# /var/lib/fahrtenbuch: database (keep). /var/cache/fahrtenbuch: Python environment (rebuildable).
+StateDirectory=fahrtenbuch
+CacheDirectory=fahrtenbuch
+WorkingDirectory=/opt/fahrtenbuch
+
+# Safe defaults; values from .env override them.
+Environment=FB_HOST=127.0.0.1 FB_PORT=8000 FB_FORWARDED_ALLOW_IPS=127.0.0.1
+EnvironmentFile=/opt/fahrtenbuch/.env
+Environment=FB_DATA_DIR=/var/lib/fahrtenbuch
+Environment=PYTHONPATH=/opt/fahrtenbuch/src PYTHONPYCACHEPREFIX=/var/cache/fahrtenbuch/pycache
+Environment=PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+
+# Build the Python environment on first start and whenever deploy/requirements.txt changed
+# (git pull). pip only accepts packages whose hashes match the committed list.
+ExecStartPre=/bin/sh -ec 'venv=/var/cache/fahrtenbuch/venv; req=deploy/requirements.txt; \
+    cmp -s "$$req" "$$venv/requirements.txt" && exit 0; \
+    echo "Installing Python packages ..."; \
+    python3 -m venv --clear "$$venv"; \
+    "$$venv/bin/pip" install --quiet --require-hashes --no-deps -r "$$req"; \
+    cp "$$req" "$$venv/requirements.txt"'
+
+# --workers 1: login throttle and NiceGUI page state live in process memory. Do not raise.
+# Proxy headers (client IP for the login throttle) are only trusted from FB_FORWARDED_ALLOW_IPS.
+ExecStart=/var/cache/fahrtenbuch/venv/bin/python -m uvicorn \
+    --factory fahrtenbuch.main:create_app \
+    --host ${FB_HOST} --port ${FB_PORT} \
+    --proxy-headers --forwarded-allow-ips ${FB_FORWARDED_ALLOW_IPS} \
+    --no-server-header --workers 1
+
+TimeoutStartSec=10min
+Restart=on-failure
+RestartSec=5
+UMask=0077
+
+# Hardening: read-only system and repository, writable only state and cache directory.
+# In an unprivileged LXC this needs the Proxmox option "nesting" (status=226/NAMESPACE otherwise).
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

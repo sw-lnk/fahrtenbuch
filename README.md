@@ -1,6 +1,6 @@
 # Fahrtenbuch
 
-Elektronisches Fahrtenbuch für Feuerwehrfahrzeuge. Es ist eine Webanwendung, die fürs Handy ausgelegt ist.
+Elektronisches Fahrtenbuch für Feuerwehrfahrzeuge. Es ist eine Webanwendung mit [NiceGUI](https://nicegui.io), die fürs Handy ausgelegt ist: eine Spalte, Menü zum Ausklappen, große Schaltflächen, Ziffernblock für km-Stände, Datum und Uhrzeit über die Auswahl des Handys, Plausibilitätshinweise als Dialog.
 
 ## Funktionen
 - **Fahrt starten und beenden** je Fahrzeug. Erfasst werden Beginn, Ende, Fahrtziel, Grund, km-Stand bei Start und Ende sowie der Fahrer.
@@ -44,25 +44,33 @@ Danach http://127.0.0.1:8000 öffnen.
 | `FB_TIMEZONE` | `Europe/Berlin` | Zeitzone |
 | `FB_SESSION_DAYS` | `30` | Dauer der Anmeldung |
 | `FB_BASE_URL` | – | Öffentliche Adresse für die QR-Codes, z. B. `https://fahrtenbuch.example.de` |
-| `FB_HOST` / `FB_PORT` | `127.0.0.1` / `8000` | Adresse und Port für `fahrtenbuch-serve` |
-| `FB_FORWARDED_ALLOW_IPS` | `127.0.0.1` | Adressen des Reverse Proxys, deren `X-Forwarded-*`-Header gelten (Komma-Liste, Netze erlaubt). Nur den Proxy eintragen. |
+| `FB_HOST` / `FB_PORT` | `127.0.0.1` / `8000` | Nur im Dienst: Adresse und Port für uvicorn |
+| `FB_FORWARDED_ALLOW_IPS` | `127.0.0.1` | Nur im Dienst: Adresse(n) des Reverse Proxys, deren `X-Forwarded-For` gilt |
+| `FB_INITIAL_ADMIN` | – | Legt bei leerer Datenbank ein Admin-Konto an, Passwort steht einmal im Log |
 | `FB_MAX_BODY_BYTES` | `1000000` | Größte erlaubte Anfrage |
 
+## Aufbau
+- `service.py`: Rechte (Einheiten, Rollen) und Prüfungen, unabhängig von der Oberfläche.
+- `pages.py`: NiceGUI-Seiten. Jede Aktion lädt den Benutzer erneut aus der Sitzung, ein deaktivierter Benutzer kann also auch aus einem offenen Tab nichts mehr speichern.
+- `main.py`: App-Factory mit den reinen HTTP-Endpunkten: Anmelden und Abmelden (setzen das httponly-Cookie), CSV-Export, `/healthz`, Sicherheits-Header.
+- `repo.py`, `db.py`, `auth.py`: Datenbank, Sitzungen, Passwörter.
+
 ## Betrieb im Internet
-Der Produktionsstart ist `fahrtenbuch-serve` (uvicorn mit Auswertung der Proxy-Header). Die App sendet selbst HSTS, begrenzt Anfragen auf 1 MB und bietet `/healthz` für den Proxy. Zwei Betriebsarten:
-
-- **Proxmox-LXC hinter einem Reverse Proxy** (z. B. NetBird Reverse Proxy), ohne Docker, als systemd-Dienst: [`deploy/lxc/ANLEITUNG.md`](deploy/lxc/ANLEITUNG.md)
-- **Docker mit Caddy** auf einem eigenen Server: [`deploy/ANLEITUNG.md`](deploy/ANLEITUNG.md)
-
-### Docker mit Caddy
-In `deploy/` liegen ein Dockerfile und eine `docker-compose.yml` mit Caddy, der das HTTPS-Zertifikat automatisch von Let's Encrypt holt. Voraussetzungen sind ein Server mit Docker und ein DNS-Eintrag auf den Server.
+Die App läuft in einem Proxmox-LXC (Debian 13) als systemd-Dienst mit uvicorn. Anleitung: [`deploy/ANLEITUNG.md`](deploy/ANLEITUNG.md).
 ```bash
-cd deploy
-cp .env.example .env    # set DOMAIN
-docker compose up -d --build
-docker compose exec app fahrtenbuch-admin create-user admin "Vorname Nachname" --admin
+apt install -y git python3-venv
+git clone <repo-url> /opt/fahrtenbuch && cd /opt/fahrtenbuch
+install -m 600 deploy/env.example .env && nano .env
+systemctl enable --now /opt/fahrtenbuch/deploy/fahrtenbuch.service
+journalctl -u fahrtenbuch | grep "Erstes Admin"     # start password of the first admin
 ```
-**Datensicherung**: Das Volume `fahrtenbuch-data` enthält die Datenbank und sollte regelmäßig gesichert werden. Eine geprüfte Kopie im laufenden Betrieb schreibt `fahrtenbuch-admin backup <zieldatei>`.
+- Beim ersten Start und nach Änderungen an `deploy/requirements.txt` baut der Dienst die Python-Umgebung selbst, mit `pip --require-hashes`. Update: `git pull` und `systemctl restart fahrtenbuch`.
+- **Abhängigkeiten geändert?** Dann `deploy/requirements.txt` neu erzeugen und mit committen: `uv export --frozen --no-dev --no-emit-project -o deploy/requirements.txt`. Ein Test schlägt sonst fehl.
+- **Genau ein Worker**: Login-Sperre und Seitenzustand von NiceGUI liegen im Speicher des Prozesses.
+- `FB_FORWARDED_ALLOW_IPS` nur auf die Adresse des Reverse Proxys setzen, sonst lässt sich die Login-Sperre mit gefälschter IP umgehen.
+- Der Dienst läuft als `DynamicUser` mit starker systemd-Härtung und darf nur `/var/lib/fahrtenbuch` und `/var/cache/fahrtenbuch` beschreiben.
+- HTTPS macht ein vorgeschalteter Reverse Proxy, der **WebSockets** durchreichen muss (`/_nicegui_ws/`).
+- Datensicherung über Proxmox-Backups des Containers.
 
 ## Entwicklung
 ```bash

@@ -77,6 +77,15 @@ def delete_user_sessions(conn: sqlite3.Connection, user_id: int) -> None:
         conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
 
 
+def delete_other_sessions(conn: sqlite3.Connection, user_id: int, keep_token: str) -> None:
+    """Log out all other devices of a user, keep the session of keep_token."""
+    with conn:
+        conn.execute(
+            "DELETE FROM sessions WHERE user_id = ? AND token_hash != ?",
+            (user_id, _token_hash(keep_token)),
+        )
+
+
 class LoginThrottle:
     """Blocks a key (ip|username) after too many failed logins within a time window."""
 

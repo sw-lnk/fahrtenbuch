@@ -21,12 +21,10 @@ class Settings:
     timezone: str = "Europe/Berlin"
     session_days: int = 30
     base_url: str = ""  # public URL used in QR codes; empty = derive from request
-    host: str = "127.0.0.1"
-    port: int = 8000
-    # Addresses whose X-Forwarded-* headers are trusted (comma-separated IPs/networks, or "*").
-    # Only the reverse proxy may be listed, otherwise clients can forge their IP.
-    forwarded_allow_ips: str = "127.0.0.1"
+    # Host, port and trusted proxy addresses are uvicorn options (see deploy/).
     max_body_bytes: int = 1_000_000
+    # Username of an admin created on the first start (empty database); empty = none.
+    initial_admin: str = ""
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -36,10 +34,8 @@ class Settings:
             timezone=os.environ.get("FB_TIMEZONE", "Europe/Berlin"),
             session_days=int(os.environ.get("FB_SESSION_DAYS", "30")),
             base_url=os.environ.get("FB_BASE_URL", "").rstrip("/"),
-            host=os.environ.get("FB_HOST", "127.0.0.1"),
-            port=int(os.environ.get("FB_PORT", "8000")),
-            forwarded_allow_ips=os.environ.get("FB_FORWARDED_ALLOW_IPS", "127.0.0.1"),
             max_body_bytes=int(os.environ.get("FB_MAX_BODY_BYTES", "1000000")),
+            initial_admin=os.environ.get("FB_INITIAL_ADMIN", "").strip().lower(),
         )
 
     @property

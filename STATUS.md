@@ -1,7 +1,26 @@
 # Status: Fahrtenbuch
-Zuletzt aktualisiert: 30.11.2026
+Zuletzt aktualisiert: 04.12.2026
 
 ## Stand
+- **Deployment per git clone (04.12.2026)**: Im LXC `git clone` nach `/opt/fahrtenbuch`, `.env` aus `deploy/env.example` anlegen, Dienst aktivieren.
+  - `deploy/`: `fahrtenbuch.service`, `env.example`, `requirements.txt` (aus `uv.lock`, mit Prüfsummen), `ANLEITUNG.md`.
+  - Der Dienst baut beim ersten Start und bei geänderter `requirements.txt` das venv unter `/var/cache/fahrtenbuch` selbst (`pip --require-hashes`). Die App läuft direkt aus `src/` (PYTHONPATH), kein Paketbau.
+  - `DynamicUser`, Repository und System nur lesbar, Datenbank in `/var/lib/fahrtenbuch`. Härtung wie zuvor.
+  - Neu: `FB_INITIAL_ADMIN` legt bei leerer Datenbank ein Admin-Konto mit Zufallspasswort an, das Passwort steht einmal im Journal.
+  - Ein Test prüft, dass `deploy/requirements.txt` zu `uv.lock` passt.
+  - Getestet auf dem Notebook als systemd-Benutzerdienst (Pfade im Testordner): erster Start mit Paketinstallation (~23 s), erstes Admin-Konto, Neustart ohne Neuinstallation, ganze Oberfläche im Browser unter Systemaufruf-Filter, Admin-Befehle. Ungetestet (nur als root möglich): `DynamicUser`, die rechte-entziehenden Schutzoptionen, der `systemd-run`-Alias, echter LXC, NetBird.
+  - Davor am selben Tag: Docker-Variante, `install.sh`, Backup-Timer entfernt; Datensicherung über Proxmox-Backups.
+- **Weboberfläche auf NiceGUI umgebaut (04.12.2026)**, fürs Handy optimiert:
+  - Eine Spalte, Menü zum Ausklappen (auf dem Desktop Links in der Kopfzeile), Fahrzeuge und Fahrten als antippbare Karten statt Tabellen.
+  - Große Schaltflächen, Ziffernblock für km, Datum und Uhrzeit über die native Auswahl, Schnellwahl für den Fahrtgrund (Einsatz, Übung …).
+  - Plausibilitätswarnungen als Dialog, Erfolgsmeldungen als Einblendung. Verwaltung mit Reitern (Einheiten, Fahrzeuge, Benutzer).
+  - Fachlogik liegt jetzt in `service.py` (Rechte, Prüfungen), die Seiten in `pages.py`. Datenbank unverändert, keine Migration.
+  - Login, Logout, CSV-Export und `/healthz` bleiben reines HTTP. Das Sitzungs-Cookie ist weiter httponly, die Login-Sperre unverändert.
+  - Jede Aktion lädt den Benutzer neu aus der Sitzung: Wer deaktiviert wird, kann auch aus einem offenen Tab nichts mehr speichern.
+  - Passwortwechsel meldet nur die *anderen* Geräte ab (`auth.delete_other_sessions`).
+  - Jinja-Templates, `style.css` und die Abhängigkeit jinja2 sind entfernt. Neu: `nicegui>=4.1,<5`, dev `pytest-asyncio`.
+  - Damals 75 Tests grün (Regeln auf der Service-Schicht, HTTP, Oberfläche mit NiceGUIs simuliertem Browser), ruff ohne Befund.
+  - Im echten Chromium im Handy-Format (390×844) geprüft: Login über das Formular, Fahrt starten mit Plausibilitätsdialog, Fahrt beenden, Menü, Abmelden, Verwaltung, Fahrtenübersicht, QR-Code. Es werden keine externen Ressourcen geladen.
 - Fahrten starten und beenden, Plausibilitätsprüfungen für km-Stände und Zeiten.
 - Anmeldung mit Benutzer und Passwort, Sperre bei Fehlversuchen.
 - **Einheiten**: Fahrzeug → eine Einheit, Benutzer → mehrere Einheiten.
@@ -27,6 +46,7 @@ Zuletzt aktualisiert: 30.11.2026
 ## Entscheidungen
 - 30.11.2026: Anmeldung mit Benutzername und Passwort, je Fahrer ein eigenes Konto.
 - 30.11.2026: FastAPI, SQLite ohne ORM, serverseitiges HTML.
+- 04.12.2026: Oberfläche mit NiceGUI (auf Wunsch von Swen). Login/Logout bleiben HTTP-Formulare, weil nur so das httponly-Cookie gesetzt werden kann.
 - 30.11.2026: Foto-Upload entfernt (auf Wunsch von Swen).
 - 30.11.2026: Einheiten. Ein Fahrzeug gehört zu genau einer Einheit (Annahme), Admins sehen alles.
 - 30.11.2026: Einheitsführer ist eine Rolle je Einheit.
@@ -36,22 +56,19 @@ Zuletzt aktualisiert: 30.11.2026
 - Fahrten werden nicht gelöscht. Korrekturen werden in `trip_changes` protokolliert.
 
 ## Offene Punkte
+- **WebSockets im Betrieb prüfen**: NiceGUI braucht eine WebSocket-Verbindung je offener Seite. Der NetBird Reverse Proxy unterstützt das laut Doku seit v0.65.2 (Beta). Bei der Abnahme testen (in der Anleitung ergänzt).
+- Nicht getestet mit echten Daten aus `data/` (bewusst nicht angefasst). Das Schema ist unverändert, daher wird kein Problem erwartet.
+- Ältere iOS-Safari-Versionen: native Datums- und Zeitauswahl nicht an echten Geräten geprüft, nur in Chromium.
 - NetBird Reverse Proxy: Der Proxy sieht den Datenverkehr im Klartext. Ein Vertrag zur Auftragsverarbeitung ist nötig, oder NetBird wird selbst betrieben. Mit dem Datenschutzbeauftragten klären.
 - Prüfen, ob die Annahme „ein Fahrzeug, eine Einheit“ passt (z. B. gemeinsam genutzte Fahrzeuge).
 - Einheiten können nicht gelöscht werden, nur umbenannt.
 - Vergisst ein neuer Benutzer sein Startpasswort, kann es nur ein Admin zurücksetzen. Prüfen, ob Führer das für Mitglieder ihrer Einheit dürfen sollen.
 - Änderungen an Fahrzeug- und Benutzerdaten werden nicht protokolliert.
-- **Betrieb im LXC hinter einem Reverse Proxy** (30.11.2026), z. B. NetBird Reverse Proxy: `deploy/lxc/` mit `install.sh`, systemd-Dienst, Sicherungs-Timer und Anleitung.
-  - Neuer Start `fahrtenbuch-serve`. Proxy-Header gelten nur von `FB_FORWARDED_ALLOW_IPS` (Standard `127.0.0.1`), sonst ließe sich die Login-Sperre mit gefälschter IP umgehen.
-  - Die App setzt selbst HSTS und ein Größenlimit von 1 MB und bietet `/healthz`. Neu ist außerdem `fahrtenbuch-admin backup`.
-  - Getestet: Header-Auswertung mit laufendem Server, `uv sync` des Installationsskripts, Sicherung. Ungetestet: `install.sh` und die Units in einem echten LXC, die NetBird-Einrichtung.
-- **Deployment ungeprüft**: Dockerfile, Compose und Caddy sind nicht getestet, weil Docker fehlt. Das Hosting ist noch offen.
-  - Die Anleitung `deploy/ANLEITUNG.md` (30.11.2026) enthält eine Abnahme-Checkliste für den ersten Durchlauf. Die Befehle für Sicherung und Prüfung wurden lokal getestet, die Docker-Befehle nicht.
-  - Risiko: Möglicherweise fehlen im Image `python:3.12-slim` die Zeitzonendaten (`ZoneInfo`). Das prüft die Abnahme; falls nötig `tzdata` als Abhängigkeit ergänzen.
+- **Erster Durchlauf im echten LXC** nach `deploy/ANLEITUNG.md` mit erfundenen Testdaten, Abnahme-Checkliste (Abschnitt 7) abarbeiten. Ungetestet sind die Unit als System-Dienst (Härtung in einem unprivilegierten LXC mit Nesting) und die NetBird-Einrichtung.
 - Datenschutz: Abstimmung mit dem Datenschutzbeauftragten der Stadt, Löschfrist für Fahrten festlegen, Datenschutzhinweis für die Fahrer.
-- Datensicherung einrichten.
+- Datensicherung einrichten: Proxmox-Backup-Job für den LXC anlegen (siehe `deploy/ANLEITUNG.md`, Abschnitt 6).
 - Alte Datenbanken behalten die ungenutzten Spalten `start_photo`/`end_photo`. Das ist harmlos.
 - Ideen: ODS-Export, Einsatznummer als Feld, Wartungs- und TÜV-Hinweise.
 
 ## Nächster Schritt
-Einheiten und Zuordnungen anlegen und mit echten Fahrzeugen testen. Danach über das Hosting entscheiden.
+Neue Oberfläche am eigenen Handy durchklicken (lokal: `FB_COOKIE_SECURE=0 uv run uvicorn --factory fahrtenbuch.main:create_app --host 0.0.0.0`, dann `http://<notebook-ip>:8000`). Repository auf GitHub legen (privat, Deploy-Key), dann den LXC nach `deploy/ANLEITUNG.md` aufsetzen, Proxmox-Backup-Job anlegen, Einheiten und Zuordnungen anlegen und mit echten Fahrzeugen testen.
