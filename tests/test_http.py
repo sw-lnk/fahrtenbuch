@@ -73,3 +73,84 @@ def test_csv_export_permissions(http, conn, users):
     assert "Nord-Ziel" in text and "Süd-Ziel" in text
     r = http().get("/trips/export.csv", follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"].startswith("/login")
+
+
+def test_throttle_per_ip_across_usernames(http):
+    """One IP may not try a password against arbitrarily many accounts (spraying)."""
+    c = http()
+    for i in range(20):
+        r = c.post(
+            "/login",
+            data={"username": f"gibt-es-nicht-{i}", "password": "x"},
+            follow_redirects=False,
+        )
+        assert "error=invalid" in r.headers["location"]
+    r = c.post("/login", data={"username": "fahrer", "password": PASSWORD}, follow_redirects=False)
+    assert "error=blocked" in r.headers["location"]
+
+
+async def test_login_hashing_does_not_block_event_loop(app):
+    import asyncio
+    import time
+
+    import httpx
+
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+        logins = [c.post("/login", data={"username": f"x{i}", "password": "y"}) for i in range(16)]
+
+        async def health():
+            await asyncio.sleep(0.05)  # hashing is in progress by now
+            t = time.perf_counter()
+            r = await c.get("/healthz")
+            return r.status_code, time.perf_counter() - t
+
+        *_, (status, latency) = await asyncio.gather(*logins, health())
+    assert status == 200 and latency < 0.3, latency
+
+
+def test_post_from_foreign_site_is_rejected(http):
+    c = http()
+    for headers in ({"Origin": "https://evil.example"}, {"Sec-Fetch-Site": "cross-site"}):
+        r = c.post("/logout", headers=headers, follow_redirects=False)
+        assert r.status_code == 403
+        r = c.post(
+            "/login",
+            data={"username": "fahrer", "password": PASSWORD},
+            headers=headers,
+            follow_redirects=False,
+        )
+        assert r.status_code == 403
+    # the own origin is fine
+    for origin in ("http://testserver",):
+        r = c.post(
+            "/login",
+            data={"username": "fahrer", "password": PASSWORD},
+            headers={"Origin": origin, "Sec-Fetch-Site": "same-origin"},
+            follow_redirects=False,
+        )
+        assert r.status_code == 303 and "error" not in r.headers["location"], origin
+
+
+def test_csv_neutralises_formulas(http, conn, users):
+    values = {**START, "destination": '=HYPERLINK("https://x";"a")', "reason": "+1"}
+    service.start_trip(conn, users("fahrer"), 1, values, now=NOW)
+    text = http("admin").get("/trips/export.csv").content.decode("utf-8-sig")
+    assert "'=HYPERLINK" in text and ";'+1;" in text
+    assert ";=HYPERLINK" not in text
+
+
+def test_origin_of_base_url_is_accepted(tmp_path):
+    """Behind a proxy that rewrites Host, the FB_BASE_URL origin must still work."""
+    from starlette.requests import Request
+
+    from fahrtenbuch.main import is_cross_site
+    from fahrtenbuch.settings import Settings
+
+    def req(origin):
+        headers = [(b"host", b"10.0.0.5:8000"), (b"origin", origin.encode())]
+        return Request({"type": "http", "method": "POST", "headers": headers})
+
+    s = Settings(data_dir=tmp_path, base_url="https://fahrtenbuch.example.de")
+    assert not is_cross_site(req("https://fahrtenbuch.example.de"), s)
+    assert not is_cross_site(req("http://10.0.0.5:8000"), s)
+    assert is_cross_site(req("https://evil.example"), s)

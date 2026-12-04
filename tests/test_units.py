@@ -26,3 +26,14 @@ def test_formatting():
     assert fmt_dt(None) == "–"
     assert fmt_km(123456) == "123.456"
     assert fmt_km(None) == "–"
+
+
+def test_throttle_memory_is_bounded():
+    t = auth.LoginThrottle(max_failures=3, window_seconds=60, max_keys=100)
+    for i in range(1000):
+        t.register_failure(f"ip|user{i}")
+    assert len(t) <= 100
+    assert t.is_blocked("ip|user999") is False  # one failure only
+    for _ in range(3):
+        t.register_failure("ip|user999")
+    assert t.is_blocked("ip|user999")

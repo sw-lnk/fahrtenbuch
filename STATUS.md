@@ -2,6 +2,12 @@
 Zuletzt aktualisiert: 04.12.2026
 
 ## Stand
+- **Sicherheitsprüfung und Fixes (04.12.2026)**: Code-Review ohne kritischen Befund. Behoben:
+  - Passwortprüfung (scrypt) läuft in Worker-Threads, höchstens 2 gleichzeitig, über 32 wartende Anmeldungen werden abgewiesen. Vorher blockierten Anmeldefluten die ganze App (20 Versuche: 1,45 s Verzögerung für alle, jetzt 40 Versuche: 0,04 s).
+  - Zusätzliche Login-Sperre je IP über alle Benutzernamen (20 Fehlversuche in 15 Minuten), Speicher der Sperre begrenzt (10.000 Einträge).
+  - CSV-Export entschärft Zellen, die mit `= + - @` beginnen (Formel-Injektion in LibreOffice).
+  - POST-Anfragen von fremden Seiten werden mit 403 abgelehnt (`Origin`/`Sec-Fetch-Site`). Erlaubt sind der Host der Anfrage und der Host von `FB_BASE_URL`.
+  - Offen, bewusst nicht geändert: NiceGUI-WebSocket nimmt jede Herkunft an (durch `SameSite=Lax` und geheime Seitenkennung abgesichert), keine Content-Security-Policy, Größenlimit nur bei angegebener Länge. Abhängigkeiten nicht mit `pip-audit` geprüft.
 - **Deployment per git clone (04.12.2026)**: Im LXC `git clone` nach `/opt/fahrtenbuch`, `.env` aus `deploy/env.example` anlegen, Dienst aktivieren.
   - `deploy/`: `fahrtenbuch.service`, `env.example`, `requirements.txt` (aus `uv.lock`, mit Prüfsummen), `ANLEITUNG.md`.
   - Der Dienst baut beim ersten Start und bei geänderter `requirements.txt` das venv unter `/var/cache/fahrtenbuch` selbst (`pip --require-hashes`). Die App läuft direkt aus `src/` (PYTHONPATH), kein Paketbau.

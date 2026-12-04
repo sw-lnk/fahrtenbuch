@@ -87,13 +87,36 @@ def delete_other_sessions(conn: sqlite3.Connection, user_id: int, keep_token: st
 
 
 class LoginThrottle:
-    """Blocks a key (ip|username) after too many failed logins within a time window."""
+    """Blocks a key (e.g. ip|username or ip) after too many failed logins within a window.
 
-    def __init__(self, max_failures: int = 5, window_seconds: int = 300) -> None:
+    Keys live only in memory. To keep memory bounded under a flood of random usernames,
+    expired keys are dropped once more than max_keys are stored, and if that is not
+    enough the oldest keys go first.
+    """
+
+    def __init__(
+        self, max_failures: int = 5, window_seconds: int = 300, max_keys: int = 10_000
+    ) -> None:
         self.max_failures = max_failures
         self.window = window_seconds
+        self.max_keys = max_keys
         self._failures: dict[str, list[float]] = {}
         self._lock = threading.Lock()
+
+    def __len__(self) -> int:
+        return len(self._failures)
+
+    def _prune(self, now: float) -> None:
+        if len(self._failures) <= self.max_keys:
+            return
+        self._failures = {
+            k: v for k, v in self._failures.items() if v and now - v[-1] < self.window
+        }
+        excess = len(self._failures) - self.max_keys
+        if excess > 0:
+            oldest = sorted(self._failures, key=lambda k: self._failures[k][-1])[:excess]
+            for k in oldest:
+                del self._failures[k]
 
     def _recent(self, key: str, now: float) -> list[float]:
         recent = [t for t in self._failures.get(key, []) if now - t < self.window]
@@ -108,6 +131,7 @@ class LoginThrottle:
         with self._lock:
             now = time.monotonic()
             self._recent(key, now).append(now)
+            self._prune(now)
 
     def reset(self, key: str) -> None:
         with self._lock:
