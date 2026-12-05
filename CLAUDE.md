@@ -1,7 +1,7 @@
 # Projekt: Fahrtenbuch
-- Ziel: Elektronisches Fahrtenbuch für die Fahrzeuge der Feuerwehr Hamminkeln. Es ersetzt das handschriftliche Fahrtenbuch. Erfasst werden je Fahrt: Beginn und Ende (Datum, Uhrzeit), Fahrtziel, Grund, km-Stand bei Start und Ende, Fahrer. Fahrzeuge sind Einheiten zugeordnet, Benutzer sehen nur die Fahrzeuge ihrer Einheiten.
+- Ziel: Elektronisches Fahrtenbuch für die Fahrzeuge einer Feuerwehr. Es ersetzt das handschriftliche Fahrtenbuch. Erfasst werden je Fahrt: Beginn und Ende (Datum, Uhrzeit), Fahrtziel, Grund, km-Stand bei Start und Ende, Fahrer. Fahrzeuge sind Einheiten zugeordnet, Benutzer sehen nur die Fahrzeuge ihrer Einheiten.
 - Fertig, wenn: Die Anwendung läuft im Internet erreichbar per HTTPS, Fahrer erfassen Fahrten am Handy, ein Admin verwaltet Benutzer und Fahrzeuge, der Export für LibreOffice funktioniert, und Datenschutz und Löschfrist sind geklärt.
-- Code / Material liegt in: `projekte/fahrtenbuch/` (Paket in `src/fahrtenbuch/`, Tests in `tests/`, Betrieb in `deploy/`)
+- Code / Material liegt in: `workspace/fahrtenbuch/` (Paket in `src/fahrtenbuch/`, Tests in `tests/`, Betrieb in `deploy/`)
 - Technik / Werkzeuge: Python ≥ 3.12, NiceGUI 4 (Oberfläche, auf FastAPI), FastAPI (Login, Logout, CSV, Healthcheck), SQLite (sqlite3 ohne ORM), qrcode. Werkzeuge: uv, ruff, pytest, pytest-asyncio.
 - Befehle:
   - Start (lokal): `FB_COOKIE_SECURE=0 uv run uvicorn --factory fahrtenbuch.main:create_app --reload`

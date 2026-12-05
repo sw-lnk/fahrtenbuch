@@ -19,7 +19,8 @@ Zuletzt aktualisiert: 05.12.2026
   - Zusätzliche Login-Sperre je IP über alle Benutzernamen (20 Fehlversuche in 15 Minuten), Speicher der Sperre begrenzt (10.000 Einträge).
   - CSV-Export entschärft Zellen, die mit `= + - @` beginnen (Formel-Injektion in LibreOffice).
   - POST-Anfragen von fremden Seiten werden mit 403 abgelehnt (`Origin`/`Sec-Fetch-Site`). Erlaubt sind der Host der Anfrage und der Host von `FB_BASE_URL`.
-  - Offen, bewusst nicht geändert: NiceGUI-WebSocket nimmt jede Herkunft an (durch `SameSite=Lax` und geheime Seitenkennung abgesichert), keine Content-Security-Policy, Größenlimit nur bei angegebener Länge. Abhängigkeiten nicht mit `pip-audit` geprüft.
+  - Offen, bewusst nicht geändert: NiceGUI-WebSocket nimmt jede Herkunft an (durch `SameSite=Lax` und geheime Seitenkennung abgesichert), keine Content-Security-Policy, Größenlimit nur bei angegebener Länge.
+- **pip-audit (05.12.2026)**: `deploy/requirements.txt` (52 Pakete) und alle Gruppen aus `uv.lock` geprüft, keine bekannten Schwachstellen. Aufruf ohne venv: `uvx pip-audit -r deploy/requirements.txt --disable-pip --no-deps`.
 - **Deployment per git clone (04.12.2026)**: Im LXC `git clone` nach `/opt/fahrtenbuch`, `.env` aus `deploy/env.example` anlegen, Dienst aktivieren.
   - `deploy/`: `fahrtenbuch.service`, `env.example`, `requirements.txt` (aus `uv.lock`, mit Prüfsummen), `ANLEITUNG.md`.
   - Der Dienst baut beim ersten Start und bei geänderter `requirements.txt` das venv unter `/var/cache/fahrtenbuch` selbst (`pip --require-hashes`). Die App läuft direkt aus `src/` (PYTHONPATH), kein Paketbau.
@@ -62,11 +63,11 @@ Zuletzt aktualisiert: 05.12.2026
 - 56 Tests grün, ruff ohne Befund. Die Migration wurde an einer Kopie der lokalen `data/`-Datenbank geprüft: Daten bleiben erhalten.
 
 ## Entscheidungen
-- 05.12.2026: Führerscheinklasse nur B oder C (auf Wunsch von Swen). Vorgabe B für Bestand. Mitglieder ohne passende Klasse können ein Fahrzeug nicht starten, auch nicht für Kollegen; Admins schon (für passende Fahrer). Beenden bleibt frei.
+- 05.12.2026: Führerscheinklasse nur B oder C (auf Wunsch des Auftraggebers). Vorgabe B für Bestand. Mitglieder ohne passende Klasse können ein Fahrzeug nicht starten, auch nicht für Kollegen; Admins schon (für passende Fahrer). Beenden bleibt frei.
 - 30.11.2026: Anmeldung mit Benutzername und Passwort, je Fahrer ein eigenes Konto.
 - 30.11.2026: FastAPI, SQLite ohne ORM, serverseitiges HTML.
-- 04.12.2026: Oberfläche mit NiceGUI (auf Wunsch von Swen). Login/Logout bleiben HTTP-Formulare, weil nur so das httponly-Cookie gesetzt werden kann.
-- 30.11.2026: Foto-Upload entfernt (auf Wunsch von Swen).
+- 04.12.2026: Oberfläche mit NiceGUI (auf Wunsch des Auftraggebers). Login/Logout bleiben HTTP-Formulare, weil nur so das httponly-Cookie gesetzt werden kann.
+- 30.11.2026: Foto-Upload entfernt (auf Wunsch des Auftraggebers).
 - 30.11.2026: Einheiten. Ein Fahrzeug gehört zu genau einer Einheit (Annahme), Admins sehen alles.
 - 30.11.2026: Einheitsführer ist eine Rolle je Einheit.
   - Freischalten bestehender Benutzer per Benutzername statt Auswahlliste: Datensparsamkeit, Führer sehen keine Namensliste der ganzen Wehr.
