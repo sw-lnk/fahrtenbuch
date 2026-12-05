@@ -20,6 +20,8 @@ from .timeutil import MINUTE_FMT, fmt_km
 LARGE_TRIP_KM = 1000
 MAX_KM = 9_999_999
 USERNAME_RE = re.compile(r"^[a-z0-9._-]{2,40}$")
+# Driving licence classes, ordered: a higher class includes the lower ones (C includes B).
+LICENSE_CLASSES = {"B": "Klasse B (PKW)", "C": "Klasse C (LKW)"}
 
 User = dict[str, Any]
 
@@ -76,6 +78,13 @@ def parse_date(value: str | None) -> date | None:
         return date.fromisoformat(value) if value else None
     except ValueError:
         return None
+
+
+def parse_license_class(value: Any) -> str:
+    value = str(value or "").strip().upper()
+    if value not in LICENSE_CLASSES:
+        raise FormError("Bitte Führerscheinklasse B oder C auswählen.")
+    return value
 
 
 def safe_next(value: str) -> str:
@@ -153,10 +162,26 @@ def can_view_trip(conn: sqlite3.Connection, user: User, trip: sqlite3.Row) -> bo
 # --- dashboard and vehicles ----------------------------------------------------
 
 
-def dashboard(conn: sqlite3.Connection, user: User) -> dict[str, list[sqlite3.Row]]:
+def licensed_for(driver: Any, vehicle: Any) -> bool:
+    """Whether the driver's licence class covers the vehicle (C includes B)."""
+    order = list(LICENSE_CLASSES)
+    return order.index(driver["license_class"]) >= order.index(vehicle["license_class"])
+
+
+def may_start(user: User, vehicle: Any) -> bool:
+    """Members only start trips on vehicles they may drive themselves.
+
+    Admins may record trips for other (licensed) drivers.
+    """
+    return bool(user["is_admin"]) or licensed_for(user, vehicle)
+
+
+def dashboard(conn: sqlite3.Connection, user: User) -> dict[str, Any]:
     units = visible_units(conn, user)
+    vehicles = repo.list_vehicles(conn, unit_ids=units)
     return {
-        "vehicles": repo.list_vehicles(conn, unit_ids=units),
+        "vehicles": vehicles,
+        "startable": {v["id"] for v in vehicles if may_start(user, v)},
         "recent": repo.latest_trips(conn, unit_ids=units),
     }
 
@@ -170,11 +195,16 @@ def active_vehicle(conn: sqlite3.Connection, user: User, vehicle_id: int) -> sql
 
 
 def drivers_for(conn: sqlite3.Connection, user: User, vehicle: sqlite3.Row) -> list[Any]:
-    """Possible drivers: active members of the vehicle's unit plus the current user."""
+    """Possible drivers: active members of the vehicle's unit plus the current user,
+    each only with a licence class that covers the vehicle."""
     drivers: list[Any] = list(repo.list_unit_members(conn, vehicle["unit_id"]))
     if all(d["id"] != user["id"] for d in drivers):
         drivers = sorted([*drivers, user], key=lambda d: d["full_name"].lower())
-    return drivers
+    return [d for d in drivers if licensed_for(d, vehicle)]
+
+
+def license_hint(vehicle: Any) -> str:
+    return f"Für {vehicle['call_sign']} ist ein Führerschein der Klasse C nötig."
 
 
 def _parse_driver(value: Any, default_id: int, allowed: Iterable[Any]) -> int:
@@ -196,13 +226,18 @@ def start_trip(
 ) -> int:
     """Start a trip; values: start_time, start_km, destination, reason, driver_id."""
     vehicle = active_vehicle(conn, user, vehicle_id)
+    if not may_start(user, vehicle):
+        raise FormError(license_hint(vehicle))
     if repo.open_trip(conn, vehicle_id):
         raise FormError("Für dieses Fahrzeug läuft bereits eine Fahrt.")
     start_time = parse_dt(values.get("start_time"), "Beginn")
     start_km = parse_km(values.get("start_km"), "km-Stand Start")
     destination = required(values.get("destination", ""), "Fahrtziel")
     reason = required(values.get("reason", ""), "Grund der Fahrt")
-    driver_id = _parse_driver(values.get("driver_id"), user["id"], drivers_for(conn, user, vehicle))
+    drivers = drivers_for(conn, user, vehicle)
+    driver_id = _parse_driver(values.get("driver_id"), user["id"], drivers)
+    if driver_id not in {d["id"] for d in drivers}:  # default (own id) without licence
+        raise FormError(f"Bitte einen Fahrer auswählen. {license_hint(vehicle)}")
 
     last = repo.last_km(conn, vehicle_id)
     if start_km != last and not confirm:
@@ -411,13 +446,15 @@ def create_user(
     password: str,
     unit_ids: Iterable[Any] = (),
     is_admin: bool = False,
+    license_class: Any = "B",
     now: str,
 ) -> int:
     require_admin(admin)
     username, full_name, password = _new_user(conn, username, full_name, password)
     units = _unit_ids(conn, list(unit_ids))
+    license_class = parse_license_class(license_class)
     user_id = repo.create_user(
-        conn, username, full_name, auth.hash_password(password), bool(is_admin), now
+        conn, username, full_name, auth.hash_password(password), bool(is_admin), now, license_class
     )
     repo.set_user_units(conn, user_id, units)
     return user_id
@@ -450,15 +487,22 @@ def update_user(
     is_admin: bool,
     unit_ids: Iterable[Any],
     leader_unit_ids: Iterable[Any],
+    license_class: Any = None,
 ) -> None:
+    """license_class=None keeps the current class."""
     require_admin(admin)
     target = existing_user(conn, user_id)
     full_name = required(full_name, "Voller Name", 100)
     units = _unit_ids(conn, list(unit_ids))
     leads = _unit_ids(conn, list(leader_unit_ids))
+    license_class = (
+        target["license_class"] if license_class is None else parse_license_class(license_class)
+    )
     if target["id"] == admin["id"] and not is_admin:
         raise FormError("Du kannst dir die Admin-Rechte nicht selbst entziehen.")
-    repo.update_user(conn, user_id, full_name=full_name, is_admin=bool(is_admin))
+    repo.update_user(
+        conn, user_id, full_name=full_name, is_admin=bool(is_admin), license_class=license_class
+    )
     repo.set_user_units(conn, user_id, units, leads)
 
 
@@ -498,6 +542,7 @@ def create_vehicle(
     plate: str = "",
     initial_km: Any = 0,
     unit_id: Any = None,
+    license_class: Any = "B",
     now: str,
 ) -> int:
     require_admin(admin)
@@ -506,7 +551,9 @@ def create_vehicle(
     if len(plate) > 20:
         raise FormError("Das Kennzeichen ist zu lang (max. 20 Zeichen).")
     km = parse_km(initial_km if initial_km not in (None, "") else 0, "aktueller km-Stand")
-    return repo.create_vehicle(conn, call_sign, plate, km, now, _unit_id(conn, unit_id))
+    return repo.create_vehicle(
+        conn, call_sign, plate, km, now, _unit_id(conn, unit_id), parse_license_class(license_class)
+    )
 
 
 def update_vehicle(
@@ -519,9 +566,14 @@ def update_vehicle(
     initial_km: Any,
     notes: str,
     unit_id: Any,
+    license_class: Any = None,
 ) -> None:
+    """license_class=None keeps the current class."""
     require_admin(admin)
-    existing_vehicle(conn, vehicle_id)
+    vehicle = existing_vehicle(conn, vehicle_id)
+    license_class = (
+        vehicle["license_class"] if license_class is None else parse_license_class(license_class)
+    )
     call_sign = required(call_sign, "Funkrufname / Bezeichnung", 60)
     plate = (plate or "").strip()
     if len(plate) > 20:
@@ -544,6 +596,7 @@ def update_vehicle(
         initial_km=km,
         notes=notes,
         unit_id=_unit_id(conn, unit_id),
+        license_class=license_class,
     )
 
 

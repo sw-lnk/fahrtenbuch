@@ -8,6 +8,11 @@ Elektronisches Fahrtenbuch für Feuerwehrfahrzeuge. Es ist eine Webanwendung mit
   - Benutzer sehen nur Fahrzeuge und Fahrten ihrer Einheiten, auch in Liste und Export.
   - Als Fahrer wählbar sind die Mitglieder der Einheit des Fahrzeugs.
   - Admins sehen alles. Fahrzeuge ohne Einheit sehen nur Admins.
+- **Führerscheinklasse** je Fahrzeug und je Benutzer: Klasse B (PKW) oder Klasse C (LKW), Vorgabe B. Klasse C darf auch Fahrzeuge der Klasse B fahren.
+  - Mitglieder können nur Fahrten auf Fahrzeugen starten, die ihre Klasse abdeckt. Andere Fahrzeuge sind sichtbar, aber gesperrt („Nur mit Führerschein Klasse C“).
+  - Als Fahrer wählbar sind nur Mitglieder mit passender Klasse. Admins können Fahrten für passende Fahrer eintragen.
+  - Eine laufende Fahrt kann jedes Mitglied der Einheit beenden.
+  - Die Klasse setzt der Admin (Verwaltung, `--license C` in der Kommandozeile).
 - **Rollen**:
   - **Mitglied** sieht die Fahrzeuge seiner Einheiten, je Fahrzeug nur die letzte Fahrt, und erfasst Fahrten.
   - **Einheitsführer** (je Einheit, vom Admin vergeben) hat die Seite „Meine Einheit“. Dort legt er Benutzer für seine Einheit an, schaltet bestehende Benutzer per Benutzername frei und entfernt Mitglieder aus der Einheit. Außerdem sieht er die Fahrtenübersicht seiner Einheiten und exportiert sie als CSV.
@@ -29,9 +34,9 @@ Elektronisches Fahrtenbuch für Feuerwehrfahrzeuge. Es ist eine Webanwendung mit
 uv sync
 uv run fahrtenbuch-admin add-unit "LE Hamminkeln"
 uv run fahrtenbuch-admin create-user admin "Vorname Nachname" --admin
-uv run fahrtenbuch-admin create-user fuehrer "Erika Beispiel" --lead "Löschzug Hamminkeln"
+uv run fahrtenbuch-admin create-user fuehrer "Erika Beispiel" --lead "Löschzug Hamminkeln" --license C
 uv run fahrtenbuch-admin create-user mmuster "Max Muster" --unit "Löschzug Hamminkeln"
-uv run fahrtenbuch-admin add-vehicle "HLF 20" --plate "WES-XX 123" --initial-km 12345 --unit "Löschzug Hamminkeln"
+uv run fahrtenbuch-admin add-vehicle "HLF 20" --plate "WES-XX 123" --initial-km 12345 --unit "Löschzug Hamminkeln" --license C
 FB_COOKIE_SECURE=0 uv run uvicorn --factory fahrtenbuch.main:create_app --reload
 ```
 Danach http://127.0.0.1:8000 öffnen.

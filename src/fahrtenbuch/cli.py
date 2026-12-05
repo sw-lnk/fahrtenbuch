@@ -58,6 +58,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--lead", action="append", default=[], help="Einheit, die der Benutzer führt (mehrfach)"
     )
+    p.add_argument("--license", choices=["B", "C"], default="B", help="Führerscheinklasse")
     p = sub.add_parser("set-password", help="Passwort setzen")
     p.add_argument("username")
     p = sub.add_parser("add-vehicle", help="Fahrzeug anlegen")
@@ -65,6 +66,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--plate", default="")
     p.add_argument("--initial-km", type=int, default=0)
     p.add_argument("--unit", help="Einheit des Fahrzeugs")
+    p.add_argument(
+        "--license", choices=["B", "C"], default="B", help="Nötige Führerscheinklasse (C = LKW)"
+    )
     p = sub.add_parser("add-unit", help="Einheit anlegen")
     p.add_argument("name", help='z. B. "Löschzug Hamminkeln"')
     p = sub.add_parser("backup", help="Konsistente Kopie der Datenbank schreiben")
@@ -92,7 +96,9 @@ def main(argv: list[str] | None = None) -> int:
             unit_ids = [unit_id(name) for name in args.unit]
             leader_ids = [unit_id(name) for name in args.lead]
             pw_hash = auth.hash_password(_ask_password())
-            uid = repo.create_user(conn, args.username, args.full_name, pw_hash, args.admin, now)
+            uid = repo.create_user(
+                conn, args.username, args.full_name, pw_hash, args.admin, now, args.license
+            )
             repo.set_user_units(conn, uid, unit_ids, leader_ids)
             print(f"Benutzer {args.username} angelegt.")
         elif args.cmd == "set-password":
@@ -105,7 +111,9 @@ def main(argv: list[str] | None = None) -> int:
             print("Passwort geändert.")
         elif args.cmd == "add-vehicle":
             uid = unit_id(args.unit) if args.unit else None
-            repo.create_vehicle(conn, args.call_sign, args.plate, args.initial_km, now, uid)
+            repo.create_vehicle(
+                conn, args.call_sign, args.plate, args.initial_km, now, uid, args.license
+            )
             print(f"Fahrzeug {args.call_sign} angelegt.")
         elif args.cmd == "add-unit":
             if repo.get_unit_by_name(conn, args.name):

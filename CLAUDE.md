@@ -15,6 +15,7 @@
   - Rechte und Prüfungen gehören in `service.py`, nicht in `pages.py`. Aktionen auf Seiten laufen über `act(token, …)`, das den Benutzer bei jeder Aktion neu aus der Sitzung lädt.
   - Oberfläche fürs Handy zuerst: eine Spalte (`max-w-screen-sm`), Karten statt Tabellen, große Schaltflächen. Werte aus der Datenbank nie in Props-Strings einsetzen (`labelled()` bzw. `element.props[...]` verwenden).
   - Rollen: Admin (`users.is_admin`), Einheitsführer je Einheit (`user_units.is_leader`), Mitglied. Führer dürfen nur in ihren Einheiten Benutzer anlegen, freischalten und entfernen, aber keine Rollen, Passwörter oder Admin-Funktionen. Fahrtenübersicht und CSV-Export nur über `overview_units`. Mitglieder sehen je Fahrzeug nur die letzte Fahrt (`can_view_trip`, `repo.latest_trips`).
+  - Führerscheinklasse (`license_class`, `B` oder `C`, C umfasst B) bei `users` und `vehicles`. Fahrt starten nur mit passender Klasse (`service.may_start`, `licensed_for`), Fahrerauswahl über `drivers_for` (filtert nach Klasse). Beenden ist nicht an die Klasse gebunden.
   - Schemaänderungen für bestehende Datenbanken über `MIGRATIONS` in `db.py`.
   - Fahrernamen sind personenbezogene Daten. Für Tests nur erfundene Daten verwenden.
   - `data/` enthält Echtdaten und gehört nicht ins Repository.

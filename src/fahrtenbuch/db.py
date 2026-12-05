@@ -13,6 +13,8 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash TEXT NOT NULL,
     is_admin INTEGER NOT NULL DEFAULT 0,
     active INTEGER NOT NULL DEFAULT 1,
+    -- Driving licence class: 'B' (car) or 'C' (truck, includes B).
+    license_class TEXT NOT NULL DEFAULT 'B',
     created_at TEXT NOT NULL
 );
 
@@ -30,6 +32,8 @@ CREATE TABLE IF NOT EXISTS vehicles (
     notes TEXT NOT NULL DEFAULT '',
     unit_id INTEGER REFERENCES units(id),
     active INTEGER NOT NULL DEFAULT 1,
+    -- Licence class needed to drive the vehicle: 'B' (car) or 'C' (truck).
+    license_class TEXT NOT NULL DEFAULT 'B',
     created_at TEXT NOT NULL
 );
 
@@ -90,6 +94,8 @@ MIGRATIONS = [
     ("vehicles", "notes", "TEXT NOT NULL DEFAULT ''"),
     ("vehicles", "unit_id", "INTEGER REFERENCES units(id)"),
     ("user_units", "is_leader", "INTEGER NOT NULL DEFAULT 0"),
+    ("users", "license_class", "TEXT NOT NULL DEFAULT 'B'"),
+    ("vehicles", "license_class", "TEXT NOT NULL DEFAULT 'B'"),
 ]
 
 

@@ -48,12 +48,14 @@ def create_user(
     password_hash: str,
     is_admin: bool,
     now: str,
+    license_class: str = "B",
 ) -> int:
     with conn:
         cur = conn.execute(
-            """INSERT INTO users (username, full_name, password_hash, is_admin, created_at)
-               VALUES (?, ?, ?, ?, ?)""",
-            (username, full_name, password_hash, int(is_admin), now),
+            """INSERT INTO users (username, full_name, password_hash, is_admin, license_class,
+                                  created_at)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (username, full_name, password_hash, int(is_admin), license_class, now),
         )
     return cur.lastrowid
 
@@ -86,11 +88,13 @@ def list_unit_members(conn: sqlite3.Connection, unit_id: int | None) -> list[sql
     ).fetchall()
 
 
-def update_user(conn: sqlite3.Connection, user_id: int, *, full_name: str, is_admin: bool) -> None:
+def update_user(
+    conn: sqlite3.Connection, user_id: int, *, full_name: str, is_admin: bool, license_class: str
+) -> None:
     with conn:
         conn.execute(
-            "UPDATE users SET full_name = ?, is_admin = ? WHERE id = ?",
-            (full_name, int(is_admin), user_id),
+            "UPDATE users SET full_name = ?, is_admin = ?, license_class = ? WHERE id = ?",
+            (full_name, int(is_admin), license_class, user_id),
         )
 
 
@@ -194,12 +198,14 @@ def create_vehicle(
     initial_km: int,
     now: str,
     unit_id: int | None = None,
+    license_class: str = "B",
 ) -> int:
     with conn:
         cur = conn.execute(
-            """INSERT INTO vehicles (call_sign, plate, initial_km, unit_id, created_at)
-               VALUES (?, ?, ?, ?, ?)""",
-            (call_sign, plate, initial_km, unit_id, now),
+            """INSERT INTO vehicles (call_sign, plate, initial_km, unit_id, license_class,
+                                     created_at)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (call_sign, plate, initial_km, unit_id, license_class, now),
         )
     return cur.lastrowid
 
@@ -217,13 +223,14 @@ def update_vehicle(
     initial_km: int,
     notes: str,
     unit_id: int | None,
+    license_class: str,
 ) -> None:
     with conn:
         conn.execute(
             """UPDATE vehicles SET call_sign = ?, plate = ?, initial_km = ?, notes = ?,
-                                  unit_id = ?
+                                  unit_id = ?, license_class = ?
                WHERE id = ?""",
-            (call_sign, plate, initial_km, notes, unit_id, vehicle_id),
+            (call_sign, plate, initial_km, notes, unit_id, license_class, vehicle_id),
         )
 
 

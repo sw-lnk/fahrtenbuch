@@ -270,6 +270,10 @@ def trip_card(t: Any) -> None:
         ).classes("text-caption muted")
 
 
+def license_select(value: str = "B", label: str = "Führerscheinklasse") -> ui.select:
+    return ui.select(service.LICENSE_CLASSES, value=value, label=label)
+
+
 def unit_options(conn: sqlite3.Connection, none_label: str) -> dict[int, str]:
     return {0: none_label, **{u["id"]: u["name"] for u in repo.list_units(conn)}}
 
@@ -338,12 +342,19 @@ def register(settings: Settings) -> None:
                             "einen Administrator, damit er dich deiner Einheit zuordnet."
                         )
             for v in data["vehicles"]:
-                with link_card(f"/v/{v['id']}"):
+                startable = v["id"] in data["startable"]
+                # Without a matching licence a free vehicle is shown, but cannot be opened.
+                if v["open_trip_id"] or startable:
+                    card = link_card(f"/v/{v['id']}")
+                else:
+                    card = ui.card().props("flat bordered").classes("w-full q-pa-md gap-1")
+                with card:
                     with ui.row().classes("w-full items-center no-wrap"):
                         with ui.column().classes("gap-0"):
                             ui.label(v["call_sign"]).classes("text-h6")
                             unit = v["unit_name"] or ("keine Einheit" if s.user["is_admin"] else "")
-                            ui.label(" · ".join(x for x in (v["plate"], unit) if x)).classes(
+                            lkw = "Klasse C" if v["license_class"] == "C" else ""
+                            ui.label(" · ".join(x for x in (v["plate"], unit, lkw) if x)).classes(
                                 "text-caption muted"
                             )
                         ui.space()
@@ -358,7 +369,10 @@ def register(settings: Settings) -> None:
                         ui.label("Fahrt beenden ›").classes("text-primary text-weight-medium")
                     else:
                         ui.label(f"{fmt_km(v['last_km'])} km").classes("text-body2")
-                        ui.label("Fahrt starten ›").classes("text-primary text-weight-medium")
+                        if startable:
+                            ui.label("Fahrt starten ›").classes("text-primary text-weight-medium")
+                        else:
+                            ui.label("Nur mit Führerschein Klasse C").classes("muted")
 
             ui.label("Letzte Fahrt je Fahrzeug").classes("text-h6 q-mt-md")
             if not data["recent"]:
@@ -385,7 +399,8 @@ def register(settings: Settings) -> None:
             drivers = service.drivers_for(conn, s.user, vehicle)
 
         with frame(s.user, vehicle["call_sign"]):
-            sub = " · ".join(x for x in (vehicle["plate"], vehicle["notes"]) if x)
+            lkw = "Führerschein Klasse C" if vehicle["license_class"] == "C" else ""
+            sub = " · ".join(x for x in (vehicle["plate"], lkw, vehicle["notes"]) if x)
             if sub:
                 ui.label(sub).classes("muted -mt-3")
             if trip is not None:
@@ -416,6 +431,13 @@ def register(settings: Settings) -> None:
                         )
 
                     big_button("Fahrt beenden", "flag", end)
+            elif not service.may_start(s.user, vehicle):
+                with ui.card().classes("w-full bg-amber-1"):
+                    ui.label(service.license_hint(vehicle)).classes("text-body1")
+                    ui.label(
+                        "Deine Führerscheinklasse passt nicht. Falls das nicht stimmt, wende "
+                        "dich an einen Administrator."
+                    ).classes("text-body2")
             else:
                 with ui.card().classes("w-full"):
                     ui.label("Fahrt starten").classes("text-h6")
@@ -431,11 +453,14 @@ def register(settings: Settings) -> None:
                             ui.chip(r, on_click=lambda r=r: reason.set_value(r)).props(
                                 "clickable outline color=primary"
                             )
+                    driver_ids = [d["id"] for d in drivers]
                     driver = ui.select(
                         {d["id"]: d["full_name"] for d in drivers},
-                        value=s.user["id"],
+                        value=s.user["id"] if s.user["id"] in driver_ids else None,
                         label="Fahrer",
                     )
+                    if vehicle["license_class"] == "C":
+                        driver.props('hint="nur Fahrer mit Führerschein Klasse C"')
                     start_time = dt_input("Beginn", now())
 
                     def start() -> None:
@@ -620,7 +645,13 @@ def register(settings: Settings) -> None:
             return to_login(request)
         with frame(s.user, "Mein Konto"):
             with ui.card().classes("w-full"):
-                facts([("Name", s.user["full_name"]), ("Benutzername", s.user["username"])])
+                facts(
+                    [
+                        ("Name", s.user["full_name"]),
+                        ("Benutzername", s.user["username"]),
+                        ("Führerschein", service.LICENSE_CLASSES[s.user["license_class"]]),
+                    ]
+                )
             with ui.card().classes("w-full"):
                 ui.label("Passwort ändern").classes("text-h6")
                 current = ui.input("Aktuelles Passwort", password=True).props(
@@ -895,6 +926,7 @@ def register(settings: Settings) -> None:
                                         x
                                         for x in (
                                             v["plate"],
+                                            f"Kl. {v['license_class']}",
                                             f"{fmt_km(v['last_km'])} km",
                                             v["notes"],
                                         )
@@ -936,6 +968,7 @@ def register(settings: Settings) -> None:
                     plate = ui.input("Kennzeichen", placeholder="WES-…").props("maxlength=20")
                     initial_km = km_input("aktueller km-Stand")
                     unit = ui.select(unit_choice, value=0, label="Einheit")
+                    vehicle_class = license_select(label="Nötige Führerscheinklasse")
                     ui.button(
                         "Fahrzeug anlegen",
                         on_click=lambda: act(
@@ -947,6 +980,7 @@ def register(settings: Settings) -> None:
                                 plate=plate.value,
                                 initial_km=initial_km.value,
                                 unit_id=unit.value or None,
+                                license_class=vehicle_class.value,
                                 now=now(),
                             ),
                             changed,
@@ -961,9 +995,11 @@ def register(settings: Settings) -> None:
                                 ui.label(u["full_name"]).classes(
                                     "text-subtitle1 text-weight-medium"
                                 )
-                                ui.label(f"{u['username']} · {u['unit_names'] or '–'}").classes(
-                                    "text-caption muted break-words"
+                                caption = (
+                                    f"{u['username']} · Kl. {u['license_class']} · "
+                                    f"{u['unit_names'] or '–'}"
                                 )
+                                ui.label(caption).classes("text-caption muted break-words")
                             ui.space()
                             if u["is_admin"]:
                                 ui.badge("Admin", color="primary")
@@ -1001,6 +1037,7 @@ def register(settings: Settings) -> None:
                     unit_boxes = {un["id"]: ui.checkbox(un["name"]) for un in units}
                     if not units:
                         ui.label("Zuerst Einheiten anlegen.").classes("muted")
+                    user_class = license_select()
                     is_admin = ui.checkbox("Admin")
                     ui.button(
                         "Benutzer anlegen",
@@ -1014,6 +1051,7 @@ def register(settings: Settings) -> None:
                                 password=password.value,
                                 unit_ids=[i for i, box in unit_boxes.items() if box.value],
                                 is_admin=is_admin.value,
+                                license_class=user_class.value,
                                 now=now(),
                             ),
                             changed,
@@ -1065,6 +1103,10 @@ def register(settings: Settings) -> None:
         with frame(s.user, "Benutzer bearbeiten"), ui.card().classes("w-full"):
             ui.label(f"Benutzername: {target['username']}").classes("muted")
             full_name = ui.input("Voller Name", value=target["full_name"]).props("maxlength=100")
+            user_class = license_select(target["license_class"])
+            ui.label("Klasse C darf auch Fahrzeuge der Klasse B fahren.").classes(
+                "text-caption muted"
+            )
             ui.label("Einheiten").classes("text-subtitle1 q-mt-sm")
             boxes: dict[int, tuple[ui.checkbox, ui.checkbox]] = {}
             with ui.grid(columns="1fr auto auto").classes("w-full items-center gap-x-2"):
@@ -1103,6 +1145,7 @@ def register(settings: Settings) -> None:
                         is_admin=is_admin.value,
                         unit_ids=[i for i, (m, _l) in boxes.items() if m.value],
                         leader_unit_ids=[i for i, (_m, ld) in boxes.items() if ld.value],
+                        license_class=user_class.value,
                     ),
                     lambda _: ui.navigate.to("/admin?ok=saved&tab=users"),
                 )
@@ -1140,6 +1183,7 @@ def register(settings: Settings) -> None:
                 "text-caption muted"
             )
             unit = ui.select(unit_choice, value=vehicle["unit_id"] or 0, label="Einheit")
+            vehicle_class = license_select(vehicle["license_class"], "Nötige Führerscheinklasse")
             notes = ui.input(
                 "Bemerkung", value=vehicle["notes"], placeholder="z. B. Fahrzeugtyp, Standort"
             ).props("maxlength=500")
@@ -1156,6 +1200,7 @@ def register(settings: Settings) -> None:
                         initial_km=initial_km.value,
                         notes=notes.value,
                         unit_id=unit.value or None,
+                        license_class=vehicle_class.value,
                     ),
                     lambda _: ui.navigate.to("/admin?ok=saved&tab=vehicles"),
                 )

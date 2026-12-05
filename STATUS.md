@@ -1,7 +1,14 @@
 # Status: Fahrtenbuch
-Zuletzt aktualisiert: 04.12.2026
+Zuletzt aktualisiert: 05.12.2026
 
 ## Stand
+- **Führerscheinklasse (05.12.2026)**: Fahrzeuge und Benutzer haben eine Klasse B (PKW) oder C (LKW), Vorgabe B. C umfasst B.
+  - Mitglieder starten nur Fahrten auf Fahrzeugen, die ihre Klasse abdeckt. Andere Fahrzeuge erscheinen auf der Startseite gesperrt, die Fahrzeugseite zeigt einen Hinweis statt des Formulars. Die Prüfung liegt in `service.start_trip`, nicht nur in der Oberfläche.
+  - Fahrerauswahl zeigt nur Fahrer mit passender Klasse. Admins dürfen Fahrten für passende Fahrer eintragen, auch ohne eigene Klasse C.
+  - Laufende Fahrten kann weiter jedes Mitglied der Einheit beenden.
+  - Einstellbar in der Verwaltung (Fahrzeug anlegen/bearbeiten, Benutzer anlegen/bearbeiten), sichtbar unter „Mein Konto“, CLI `--license B|C` bei `create-user` und `add-vehicle`.
+  - Migration (zwei Spalten `license_class`) an einer Kopie der lokalen `data/`-Datenbank geprüft: Daten bleiben erhalten, alles steht auf B.
+  - 99 Tests grün (13 neu in `tests/test_license.py`), ruff ohne Befund. Nicht im echten Browser geprüft, nur im simulierten.
 - **Sicherheitsprüfung und Fixes (04.12.2026)**: Code-Review ohne kritischen Befund. Behoben:
   - Passwortprüfung (scrypt) läuft in Worker-Threads, höchstens 2 gleichzeitig, über 32 wartende Anmeldungen werden abgewiesen. Vorher blockierten Anmeldefluten die ganze App (20 Versuche: 1,45 s Verzögerung für alle, jetzt 40 Versuche: 0,04 s).
   - Zusätzliche Login-Sperre je IP über alle Benutzernamen (20 Fehlversuche in 15 Minuten), Speicher der Sperre begrenzt (10.000 Einträge).
@@ -50,6 +57,7 @@ Zuletzt aktualisiert: 04.12.2026
 - 56 Tests grün, ruff ohne Befund. Die Migration wurde an einer Kopie der lokalen `data/`-Datenbank geprüft: Daten bleiben erhalten.
 
 ## Entscheidungen
+- 05.12.2026: Führerscheinklasse nur B oder C (auf Wunsch von Swen). Vorgabe B für Bestand. Mitglieder ohne passende Klasse können ein Fahrzeug nicht starten, auch nicht für Kollegen; Admins schon (für passende Fahrer). Beenden bleibt frei.
 - 30.11.2026: Anmeldung mit Benutzername und Passwort, je Fahrer ein eigenes Konto.
 - 30.11.2026: FastAPI, SQLite ohne ORM, serverseitiges HTML.
 - 04.12.2026: Oberfläche mit NiceGUI (auf Wunsch von Swen). Login/Logout bleiben HTTP-Formulare, weil nur so das httponly-Cookie gesetzt werden kann.
@@ -62,6 +70,8 @@ Zuletzt aktualisiert: 04.12.2026
 - Fahrten werden nicht gelöscht. Korrekturen werden in `trip_changes` protokolliert.
 
 ## Offene Punkte
+- **Führerscheinklassen pflegen**: Nach dem Update stehen alle Fahrzeuge und Benutzer auf B. Bis zur Umstellung darf jeder die LKW fahren. Deshalb zuerst die C-Fahrer eintragen, dann die LKW auf C stellen.
+- Führerscheinklasse: Einheitsführer können sie nicht setzen; von ihnen angelegte Benutzer haben Klasse B. Prüfen, ob Führer das dürfen sollen. Admin-Korrekturen von Fahrten prüfen die Klasse des Fahrers nicht (bewusst, Korrektur bildet die Wirklichkeit ab). Weitere Klassen (C1, CE, Feuerwehrführerschein) sind nicht abgebildet.
 - **WebSockets im Betrieb prüfen**: NiceGUI braucht eine WebSocket-Verbindung je offener Seite. Der NetBird Reverse Proxy unterstützt das laut Doku seit v0.65.2 (Beta). Bei der Abnahme testen (in der Anleitung ergänzt).
 - Nicht getestet mit echten Daten aus `data/` (bewusst nicht angefasst). Das Schema ist unverändert, daher wird kein Problem erwartet.
 - Ältere iOS-Safari-Versionen: native Datums- und Zeitauswahl nicht an echten Geräten geprüft, nur in Chromium.
