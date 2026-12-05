@@ -2,6 +2,10 @@
 Zuletzt aktualisiert: 05.12.2026
 
 ## Stand
+- **Betreiber-Footer (05.12.2026)**: Jede Seite (auch Login und Fehlerseiten) zeigt unten den Betreiber: Name, Anschrift, Kontakt (E-Mail als Mail-Link oder Telefon) und einen Link zur Hauptseite der Organisation (öffnet in neuem Tab).
+  - Einstellungen in der `.env`: `FB_OPERATOR_NAME`, `FB_OPERATOR_ADDRESS`, `FB_OPERATOR_CONTACT`, `FB_OPERATOR_URL`, Vorlage mit Platzhaltern in `deploy/env.example`. Leere Werte werden weggelassen, ohne Angaben gibt es keinen Footer. Eine URL ohne `https://`/`http://` verhindert den Start (Schutz vor `javascript:`-Links).
+  - Beim Drucken (QR-Code) ausgeblendet. Login-Seite nutzt jetzt `with frame(...)` wie alle anderen Seiten.
+  - 102 Tests grün, ruff ohne Befund. Im Headless-Chromium bei 390 px und 1280 px Breite angesehen.
 - **Führerscheinklasse (05.12.2026)**: Fahrzeuge und Benutzer haben eine Klasse B (PKW) oder C (LKW), Vorgabe B. C umfasst B.
   - Mitglieder starten nur Fahrten auf Fahrzeugen, die ihre Klasse abdeckt. Andere Fahrzeuge erscheinen auf der Startseite gesperrt, die Fahrzeugseite zeigt einen Hinweis statt des Formulars. Die Prüfung liegt in `service.start_trip`, nicht nur in der Oberfläche.
   - Fahrerauswahl zeigt nur Fahrer mit passender Klasse. Admins dürfen Fahrten für passende Fahrer eintragen, auch ohne eigene Klasse C.
@@ -70,6 +74,7 @@ Zuletzt aktualisiert: 05.12.2026
 - Fahrten werden nicht gelöscht. Korrekturen werden in `trip_changes` protokolliert.
 
 ## Offene Punkte
+- Echte Betreiberangaben in die `.env` im LXC eintragen. Klären, ob der Footer reicht oder ein vollständiges Impressum und ein Datenschutzhinweis als eigene Seite nötig sind (Datenschutzbeauftragter).
 - **Führerscheinklassen pflegen**: Nach dem Update stehen alle Fahrzeuge und Benutzer auf B. Bis zur Umstellung darf jeder die LKW fahren. Deshalb zuerst die C-Fahrer eintragen, dann die LKW auf C stellen.
 - Führerscheinklasse: Einheitsführer können sie nicht setzen; von ihnen angelegte Benutzer haben Klasse B. Prüfen, ob Führer das dürfen sollen. Admin-Korrekturen von Fahrten prüfen die Klasse des Fahrers nicht (bewusst, Korrektur bildet die Wirklichkeit ab). Weitere Klassen (C1, CE, Feuerwehrführerschein) sind nicht abgebildet.
 - **WebSockets im Betrieb prüfen**: NiceGUI braucht eine WebSocket-Verbindung je offener Seite. Der NetBird Reverse Proxy unterstützt das laut Doku seit v0.65.2 (Beta). Bei der Abnahme testen (in der Anleitung ergänzt).

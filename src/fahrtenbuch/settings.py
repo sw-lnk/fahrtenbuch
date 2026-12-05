@@ -7,6 +7,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
+def _env_url(name: str) -> str:
+    """Optional http(s) URL; anything else (e.g. javascript:) is a configuration error."""
+    value = os.environ.get(name, "").strip()
+    if value and not value.lower().startswith(("https://", "http://")):
+        raise ValueError(f"{name} muss mit https:// oder http:// beginnen: {value!r}")
+    return value
+
+
 def _env_bool(name: str, default: bool) -> bool:
     value = os.environ.get(name)
     if value is None:
@@ -25,6 +33,11 @@ class Settings:
     max_body_bytes: int = 1_000_000
     # Username of an admin created on the first start (empty database); empty = none.
     initial_admin: str = ""
+    # Operator of the site, shown in the page footer; empty values are left out.
+    operator_name: str = ""
+    operator_address: str = ""
+    operator_contact: str = ""  # e-mail address or phone number
+    operator_url: str = ""  # main website of the organisation
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -36,6 +49,10 @@ class Settings:
             base_url=os.environ.get("FB_BASE_URL", "").rstrip("/"),
             max_body_bytes=int(os.environ.get("FB_MAX_BODY_BYTES", "1000000")),
             initial_admin=os.environ.get("FB_INITIAL_ADMIN", "").strip().lower(),
+            operator_name=os.environ.get("FB_OPERATOR_NAME", "").strip(),
+            operator_address=os.environ.get("FB_OPERATOR_ADDRESS", "").strip(),
+            operator_contact=os.environ.get("FB_OPERATOR_CONTACT", "").strip(),
+            operator_url=_env_url("FB_OPERATOR_URL"),
         )
 
     @property

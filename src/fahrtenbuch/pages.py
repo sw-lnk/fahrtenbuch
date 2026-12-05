@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from html import escape
 from typing import Any
-from urllib.parse import quote, urlencode
+from urllib.parse import quote, urlencode, urlsplit
 
 import qrcode
 import qrcode.image.svg
@@ -47,6 +47,10 @@ HEAD_HTML = f"""
   a.card-link {{ color: inherit; text-decoration: none; display: block; width: 100%; }}
   a.card-link:active .q-card {{ background: #f3e5e5; }}
   .muted {{ color: #616161; }}
+  /* Page content fills the screen, so the operator footer sits at the bottom. */
+  .nicegui-content {{ min-height: inherit; }}
+  footer.operator {{ margin-top: auto; border-top: 1px solid #bdbdbd; color: #424242; }}
+  footer.operator a {{ color: inherit; }}
   @media print {{ .q-header, .q-drawer, .no-print {{ display: none !important; }} }}
 </style>
 """
@@ -204,7 +208,35 @@ def frame(user: User | None, title: str) -> ui.column:
     content = ui.column().classes("w-full max-w-screen-sm mx-auto q-pa-sm gap-3")
     with content:
         ui.label(title).classes("text-h5 q-mt-sm")
+    operator_footer()
     return content
+
+
+def operator_footer() -> None:
+    """Footer with the operator of the site (from the FB_OPERATOR_* settings)."""
+    assert _settings is not None
+    st = _settings
+    if not any((st.operator_name, st.operator_address, st.operator_contact, st.operator_url)):
+        return
+    # A plain <footer> after the content column: later page content goes into the column,
+    # the footer stays last. ui.footer would be a Quasar layout footer with odd spacing.
+    with (
+        ui.element("footer").classes("operator w-full no-print"),
+        ui.column().classes("w-full max-w-screen-sm mx-auto q-px-sm q-pt-sm gap-0 text-caption"),
+    ):
+        if st.operator_name:
+            ui.label(f"Betreiber: {st.operator_name}").classes("text-weight-medium")
+        if st.operator_address:
+            ui.label(st.operator_address)
+        if st.operator_contact:
+            contact = st.operator_contact
+            if "@" in contact and " " not in contact:
+                ui.link(contact, f"mailto:{contact}")
+            else:
+                ui.label(contact)
+        if st.operator_url:
+            host = urlsplit(st.operator_url).netloc or st.operator_url
+            ui.link(host, st.operator_url, new_tab=True)
 
 
 def error_page(user: User | None, message: str, status: int) -> None:
@@ -294,12 +326,11 @@ def register(settings: Settings) -> None:
 
     @ui.page("/login", title="Anmelden – Fahrtenbuch")
     def login_page(next: str = "/", error: str = "") -> None:
-        frame(None, "Anmelden")
         messages = {
             "invalid": "Benutzername oder Passwort falsch.",
             "blocked": "Zu viele Fehlversuche. Bitte in einigen Minuten erneut versuchen.",
         }
-        with ui.card().classes("w-full max-w-sm self-center"):
+        with frame(None, "Anmelden"), ui.card().classes("w-full max-w-sm self-center"):
             if error in messages:
                 ui.label(messages[error]).classes("text-negative text-body1")
             # Plain HTML form: the server sets the httponly session cookie in the response.

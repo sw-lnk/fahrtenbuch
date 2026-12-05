@@ -53,6 +53,10 @@ Danach http://127.0.0.1:8000 öffnen.
 | `FB_FORWARDED_ALLOW_IPS` | `127.0.0.1` | Nur im Dienst: Adresse(n) des Reverse Proxys, deren `X-Forwarded-For` gilt |
 | `FB_INITIAL_ADMIN` | – | Legt bei leerer Datenbank ein Admin-Konto an, Passwort steht einmal im Log |
 | `FB_MAX_BODY_BYTES` | `1000000` | Größte erlaubte Anfrage |
+| `FB_OPERATOR_NAME` | – | Betreiber im Seitenfuß, z. B. `Freiwillige Feuerwehr Musterstadt` |
+| `FB_OPERATOR_ADDRESS` | – | Anschrift des Betreibers (eine Zeile) |
+| `FB_OPERATOR_CONTACT` | – | E-Mail (wird zum Mail-Link) oder Telefonnummer |
+| `FB_OPERATOR_URL` | – | Hauptseite der Organisation, muss mit `https://` oder `http://` beginnen |
 
 ## Aufbau
 - `service.py`: Rechte (Einheiten, Rollen) und Prüfungen, unabhängig von der Oberfläche.

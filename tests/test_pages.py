@@ -187,3 +187,9 @@ async def test_admin_qr_page(ui_user):
     await user.open("/admin/vehicles/1/qr")
     await user.should_see("http://test/v/1")
     await user.should_see(kind=ui.html)
+
+
+async def test_no_footer_without_operator(ui_user):
+    user = await ui_user("fahrer")
+    await user.open("/")
+    await user.should_not_see("Betreiber")
