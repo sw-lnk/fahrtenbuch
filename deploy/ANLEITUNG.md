@@ -58,6 +58,7 @@ systemctl enable --now /opt/fahrtenbuch/deploy/fahrtenbuch.service
 - `FB_HOST`: `0.0.0.0` oder besser nur die Adresse, über die der Proxy kommt (z. B. die NetBird-IP).
 - `FB_FORWARDED_ALLOW_IPS`: bleibt vorerst `127.0.0.1` und wird in Abschnitt 4 eingetragen.
 - `FB_INITIAL_ADMIN`: Benutzername des ersten Admin-Kontos.
+- `FB_OPERATOR_NAME`, `FB_OPERATOR_ADDRESS`, `FB_OPERATOR_CONTACT`, `FB_OPERATOR_URL`: Betreiberangaben für den Seitenfuß. In der Vorlage auskommentiert, also einkommentieren und die echten Angaben eintragen. Ohne Angaben gibt es keinen Footer. Die URL muss mit `https://` oder `http://` beginnen, sonst startet der Dienst nicht.
 
 Der erste Start dauert etwas länger, weil pip die Pakete installiert:
 ```bash
@@ -137,6 +138,7 @@ systemctl start fahrtenbuch      # systemd fixes the file ownership on start
 - [ ] Der QR-Code führt auf `https://<domain>/v/<id>`.
 - [ ] Ein Mitglied einer anderen Einheit sieht das Fahrzeug nicht.
 - [ ] Der CSV-Export öffnet sich in LibreOffice.
+- [ ] Der Seitenfuß zeigt die echten Betreiberangaben, nicht „Musterstadt“.
 - [ ] `fahrtenbuch-admin backup /var/lib/fahrtenbuch/test.sqlite3` schreibt eine Sicherung.
 - [ ] Nach einem Neustart des Containers läuft die App wieder.
 - [ ] Ein Proxmox-Backup des Containers lässt sich testweise als neuer Container wiederherstellen.

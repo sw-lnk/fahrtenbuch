@@ -4,6 +4,7 @@ Zuletzt aktualisiert: 05.12.2026
 ## Stand
 - **Betreiber-Footer (05.12.2026)**: Jede Seite (auch Login und Fehlerseiten) zeigt unten den Betreiber: Name, Anschrift, Kontakt (E-Mail als Mail-Link oder Telefon) und einen Link zur Hauptseite der Organisation (öffnet in neuem Tab).
   - Einstellungen in der `.env`: `FB_OPERATOR_NAME`, `FB_OPERATOR_ADDRESS`, `FB_OPERATOR_CONTACT`, `FB_OPERATOR_URL`, Vorlage mit Platzhaltern in `deploy/env.example`. Leere Werte werden weggelassen, ohne Angaben gibt es keinen Footer. Eine URL ohne `https://`/`http://` verhindert den Start (Schutz vor `javascript:`-Links).
+  - Platzhalter in `deploy/env.example` auskommentiert, damit ohne eigene Angaben kein Musterstadt-Footer live geht. `deploy/ANLEITUNG.md` nennt die Variablen (Abschnitt 2) und prüft den Footer bei der Abnahme.
   - Beim Drucken (QR-Code) ausgeblendet. Login-Seite nutzt jetzt `with frame(...)` wie alle anderen Seiten.
   - 102 Tests grün, ruff ohne Befund. Im Headless-Chromium bei 390 px und 1280 px Breite angesehen.
 - **Führerscheinklasse (05.12.2026)**: Fahrzeuge und Benutzer haben eine Klasse B (PKW) oder C (LKW), Vorgabe B. C umfasst B.
