@@ -1,6 +1,13 @@
 # Fahrtenbuch
 
-Elektronisches Fahrtenbuch für Feuerwehrfahrzeuge. Es ist eine Webanwendung mit [NiceGUI](https://nicegui.io), die fürs Handy ausgelegt ist: eine Spalte, Menü zum Ausklappen, große Schaltflächen, Ziffernblock für km-Stände, Datum und Uhrzeit über die Auswahl des Handys, Plausibilitätshinweise als Dialog.
+Elektronisches Fahrtenbuch für Feuerwehrfahrzeuge. Es ersetzt das handschriftliche Fahrtenbuch im Fahrzeug: QR-Code am Fahrzeug scannen, Fahrt starten, nach der Rückkehr km-Stand eintragen, fertig.
+
+- **Fürs Handy gebaut**: eine Spalte, große Schaltflächen, Ziffernblock für km-Stände, Plausibilitätsprüfung der Eingaben.
+- **Einheiten und Rollen**: Jeder sieht nur die Fahrzeuge seiner Einheit. Einheitsführer verwalten ihre Mitglieder, Admins alles.
+- **Führerscheinklassen**: LKW (Klasse C) starten nur Fahrer mit passendem Führerschein.
+- **Nachvollziehbar**: Fahrten werden nie gelöscht, jede Korrektur wird mit Begründung protokolliert.
+- **Auswertung**: Fahrtenübersicht und CSV-Export für LibreOffice.
+- **Selbst betrieben**: Python, [NiceGUI](https://nicegui.io), FastAPI und SQLite. Läuft als systemd-Dienst, z. B. in einem Proxmox-LXC. Keine Daten an externe Dienste.
 
 ## Funktionen
 - **Fahrt starten und beenden** je Fahrzeug. Erfasst werden Beginn, Ende, Fahrtziel, Grund, km-Stand bei Start und Ende sowie der Fahrer.
@@ -32,11 +39,11 @@ Elektronisches Fahrtenbuch für Feuerwehrfahrzeuge. Es ist eine Webanwendung mit
 ## Lokal starten
 ```bash
 uv sync
-uv run fahrtenbuch-admin add-unit "LE Hamminkeln"
+uv run fahrtenbuch-admin add-unit "Löschzug Musterstadt"
 uv run fahrtenbuch-admin create-user admin "Vorname Nachname" --admin
-uv run fahrtenbuch-admin create-user fuehrer "Erika Beispiel" --lead "Löschzug Hamminkeln" --license C
-uv run fahrtenbuch-admin create-user mmuster "Max Muster" --unit "Löschzug Hamminkeln"
-uv run fahrtenbuch-admin add-vehicle "HLF 20" --plate "WES-XX 123" --initial-km 12345 --unit "Löschzug Hamminkeln" --license C
+uv run fahrtenbuch-admin create-user fuehrer "Erika Beispiel" --lead "Löschzug Musterstadt" --license C
+uv run fahrtenbuch-admin create-user mmuster "Max Muster" --unit "Löschzug Musterstadt"
+uv run fahrtenbuch-admin add-vehicle "HLF 20" --plate "WES-XX 123" --initial-km 12345 --unit "Löschzug Musterstadt" --license C
 FB_COOKIE_SECURE=0 uv run uvicorn --factory fahrtenbuch.main:create_app --reload
 ```
 Danach http://127.0.0.1:8000 öffnen.

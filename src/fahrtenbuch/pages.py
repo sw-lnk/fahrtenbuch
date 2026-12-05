@@ -913,7 +913,7 @@ def register(settings: Settings) -> None:
                     ui.label("Noch keine Einheiten angelegt.").classes("muted")
                 with ui.card().classes("w-full"):
                     ui.label("Einheit anlegen").classes("text-subtitle1")
-                    name = ui.input("Name der Einheit", placeholder="z. B. Löschzug Hamminkeln")
+                    name = ui.input("Name der Einheit", placeholder="z. B. Löschzug Musterstadt")
                     ui.button(
                         "Einheit anlegen",
                         on_click=lambda: act(

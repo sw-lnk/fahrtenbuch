@@ -70,7 +70,7 @@ def main(argv: list[str] | None = None) -> int:
         "--license", choices=["B", "C"], default="B", help="Nötige Führerscheinklasse (C = LKW)"
     )
     p = sub.add_parser("add-unit", help="Einheit anlegen")
-    p.add_argument("name", help='z. B. "Löschzug Hamminkeln"')
+    p.add_argument("name", help='z. B. "Löschzug Musterstadt"')
     p = sub.add_parser("backup", help="Konsistente Kopie der Datenbank schreiben")
     p.add_argument("target", type=Path, help="Zieldatei, darf noch nicht existieren")
     args = parser.parse_args(argv)
